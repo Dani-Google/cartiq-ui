@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/cartiq-ai/ui.git"
+    "url": "https://github.com/cartiq-ai/cartiq-ui.git"
   },
   "type": "module",
   "engines": {

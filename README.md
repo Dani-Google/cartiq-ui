@@ -143,7 +143,7 @@ On any adapter, the API key stays server-side because it is declared as an `astr
 - OpenAPI contract: `https://serve.cartiq.net/openapi.json`
 - MCP:
   - Hosted: `https://serve.cartiq.net/markets/{market}/mcp`
-  - Local stdio server: [github.com/cartiq-ai/mcp](https://github.com/cartiq-ai/mcp)
+  - Local stdio server: [github.com/cartiq-ai/cartiq-mcp](https://github.com/cartiq-ai/cartiq-mcp)
 
 This UI uses `search`, `browse`, `product`, `offers`, `price_history`, `alternatives`, `compare` and `describe`.
 

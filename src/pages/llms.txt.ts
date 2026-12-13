@@ -23,7 +23,7 @@ export const GET: APIRoute = ({ site, url }) => {
 ## For agents
 
 - MCP (hosted, Streamable HTTP, JSON responses): ${mcpUrl(api, config.market)} — send \`Authorization: Bearer <key>\`
-- MCP (local, stdio): the \`cartiq-mcp\` command from https://github.com/cartiq-ai/mcp
+- MCP (local, stdio): the \`cartiq-mcp\` command from https://github.com/cartiq-ai/cartiq-mcp
 - REST: \`GET ${api}/markets/${config.market}/v1/<tool>\` with \`Authorization: Bearer <key>\`
 - Capabilities (free, no key): ${api}/markets/${config.market}/describe
 - OpenAPI: ${api}/openapi.json
@@ -36,7 +36,7 @@ export const GET: APIRoute = ({ site, url }) => {
 
 ## Optional
 
-- [Source code (MIT)](https://github.com/cartiq-ai/ui)
+- [Source code (MIT)](https://github.com/cartiq-ai/cartiq-ui)
 - [CartIQ](https://www.cartiq.net)
 `;
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
