@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Smoke test (mock mode)
+        run: |
+          PORT=4321 HOST=127.0.0.1 node ./dist/server/entry.mjs &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:4321/ && break; sleep 1; done
+          for path in / "/search?q=headphones" /product/a1f04c7e9b2d3e10 "/compare?ids=a1f04c7e9b2d3e10,b2e15d8fac3e4f21" /connect /llms.txt; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:4321$path")
+            echo "$code $path"
+            test "$code" = 200
+          done

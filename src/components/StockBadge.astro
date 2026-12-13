@@ -1,0 +1,10 @@
+---
+interface Props {
+  inStock: boolean | null | undefined;
+}
+const { inStock } = Astro.props;
+---
+
+{inStock === true && <span class="chip bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">In stock</span>}
+{inStock === false && <span class="chip bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200">Out of stock</span>}
+{inStock == null && <span class="chip">Stock unknown</span>}

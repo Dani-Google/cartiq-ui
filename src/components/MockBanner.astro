@@ -1,0 +1,16 @@
+---
+interface Props {
+  reason: 'forced' | 'no_key' | null;
+}
+const { reason } = Astro.props;
+---
+
+<div role="status" class="border-b border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+  <p class="mx-auto max-w-7xl px-4 py-2 text-sm sm:px-6 lg:px-8">
+    <strong class="font-semibold">Mock mode.</strong>
+    {reason === 'no_key'
+      ? ' No CARTIQ_API_KEY is set, so these pages show bundled fixture data, not a live market.'
+      : ' CARTIQ_MOCK is on, so these pages show bundled fixture data, not a live market.'}
+    {' '}Products, prices and merchants are invented. See the README to connect a key.
+  </p>
+</div>

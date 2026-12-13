@@ -1,0 +1,28 @@
+---
+interface Props {
+  value?: string;
+  large?: boolean;
+  autofocus?: boolean;
+}
+const { value = '', large = false, autofocus = false } = Astro.props;
+---
+
+<form action="/search" method="get" role="search" class="flex w-full gap-2">
+  <label for="q" class="sr-only">Search products</label>
+  <input
+    id="q"
+    name="q"
+    type="search"
+    value={value}
+    required
+    maxlength={512}
+    autofocus={autofocus}
+    placeholder="Try “wireless noise cancelling headphones”"
+    class:list={['input-field', large && 'px-4 py-3 text-lg']}
+    autocomplete="off"
+  />
+  <button type="submit" class:list={['btn-primary', large && 'px-6 text-lg']}>
+    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z" /></svg>
+    <span>Search</span>
+  </button>
+</form>

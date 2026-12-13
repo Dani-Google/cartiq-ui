@@ -1,0 +1,48 @@
+---
+import { sparkline } from '@/lib/sparkline';
+import { formatMoney } from '@/lib/money';
+import type { OfferHistory } from '@/lib/types';
+
+interface Props {
+  history: OfferHistory;
+  currency: string;
+  from: number;
+  to: number;
+  label: string;
+}
+const { history, currency, from, to, label } = Astro.props;
+const W = 320;
+const H = 72;
+const s = sparkline(history.days.map((d) => ({ t: d.day, value: d.price_minor })), W, H, from, to);
+const first = history.days[0];
+const last = history.days[history.days.length - 1];
+const fmtDay = (t: number) => new Date(t * 1000).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const summary =
+  first && last
+    ? `${label}: ${formatMoney(first.price_minor, currency)} on ${fmtDay(first.day)} to ${formatMoney(last.price_minor, currency)} on ${fmtDay(last.day)}; low ${formatMoney(history.lowest_minor, currency)}, high ${formatMoney(history.highest_minor, currency)}; ${history.coverage.known_days} of ${history.coverage.window_days} days known.`
+    : `${label}: no readings in this window.`;
+const id = `spark-${history.offer}`;
+const outDays = s.points.filter((_, i) => history.days[i]?.in_stock === false);
+---
+
+<figure class="space-y-2">
+  <svg viewBox={`0 0 ${W} ${H}`} class="h-auto w-full max-w-md text-primary-600 dark:text-primary-400" role="img" aria-labelledby={`${id}-desc`}>
+    <desc id={`${id}-desc`}>{summary}</desc>
+    <line x1="0" x2={W} y1={H - 4} y2={H - 4} class="stroke-gray-200 dark:stroke-gray-800" stroke-width="1" />
+    {s.points.length > 0 && (
+      <>
+        <path d={s.area} fill="currentColor" opacity="0.12" />
+        <path d={s.line} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+        {outDays.map((p) => <circle cx={p.x} cy={p.y} r="2.5" class="fill-rose-500" />)}
+        {s.last && <circle cx={s.last.x} cy={s.last.y} r="3.5" fill="currentColor" />}
+      </>
+    )}
+    {s.points.length === 0 && <text x={W / 2} y={H / 2} text-anchor="middle" class="fill-gray-400 text-xs">No readings</text>}
+  </svg>
+  <figcaption class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+    <span>Low <strong class="tabular-nums">{formatMoney(history.lowest_minor, currency)}</strong></span>
+    <span>High <strong class="tabular-nums">{formatMoney(history.highest_minor, currency)}</strong></span>
+    <span>{history.coverage.known_days}/{history.coverage.window_days} days known</span>
+    {outDays.length > 0 && <span><span class="inline-block h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" /> out of stock that day</span>}
+  </figcaption>
+</figure>

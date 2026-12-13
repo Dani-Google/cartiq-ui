@@ -1,0 +1,21 @@
+---
+interface Props {
+  market: string;
+  mock: boolean;
+}
+const { market, mock } = Astro.props;
+---
+
+<footer class="mt-16 border-t border-gray-200 dark:border-gray-800">
+  <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8 dark:text-gray-400">
+    <p>
+      Reference UI over the <a class="link" href="https://www.cartiq.net">CartIQ</a> market API ·
+      market <code class="font-mono">{market}</code>{mock && ' · mock data'}
+    </p>
+    <p class="flex gap-4">
+      <a class="link" href="/connect">MCP</a>
+      <a class="link" href="/llms.txt">llms.txt</a>
+      <a class="link" href="https://github.com/cartiq-ai/ui">Source (MIT)</a>
+    </p>
+  </div>
+</footer>

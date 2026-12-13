@@ -1,0 +1,15 @@
+---
+import { formatMoney } from '@/lib/money';
+interface Props {
+  minor: number | null | undefined;
+  currency: string | null | undefined;
+  class?: string;
+}
+const { minor, currency, class: className } = Astro.props;
+---
+
+{minor == null ? (
+  <span class:list={['text-gray-500 dark:text-gray-400', className]} title="No verified price is published for this item">No verified price</span>
+) : (
+  <span class:list={['tabular-nums', className]}>{formatMoney(minor, currency)}</span>
+)}

@@ -1,0 +1,36 @@
+---
+import type { CartIQError } from '@/lib/errors';
+import { describeError } from '@/lib/errors';
+
+interface Props {
+  error: CartIQError;
+  /** Smaller inline variant for a section of a page. */
+  compact?: boolean;
+}
+const { error, compact = false } = Astro.props;
+const info = error.info;
+const tone = info.retry === 'never' ? 'error' : 'warn';
+const retryUrl = new URL(Astro.url);
+retryUrl.searchParams.delete('mock_error');
+---
+
+<div
+  role="alert"
+  class:list={[
+    'rounded-xl border',
+    compact ? 'p-4 text-sm' : 'p-6',
+    tone === 'error'
+      ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-100'
+      : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-100',
+  ]}
+>
+  <p class:list={['font-semibold', compact ? '' : 'text-lg']}>{info.title}</p>
+  <p class="mt-1">{describeError(error)}</p>
+  {!compact && <p class="mt-2 text-sm opacity-80">{error.message}</p>}
+  <p class="mt-2 font-mono text-xs opacity-70">
+    code: {error.code}{error.status ? ` · HTTP ${error.status}` : ''}{error.requestId ? ` · request ${error.requestId}` : ''}
+  </p>
+  {error.retryable && !compact && (
+    <a href={retryUrl.pathname + retryUrl.search} class="btn-secondary mt-4 text-sm">Try again</a>
+  )}
+</div>

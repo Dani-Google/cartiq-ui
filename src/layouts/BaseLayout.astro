@@ -1,0 +1,60 @@
+---
+import '@/styles/global.css';
+import Header from '@/components/Header.astro';
+import Footer from '@/components/Footer.astro';
+import MockBanner from '@/components/MockBanner.astro';
+import { getConfig } from '@/lib/server';
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Hide from search engines (result and comparison pages). */
+  noindex?: boolean;
+}
+
+const {
+  title = 'CartIQ — grounded commerce search',
+  description = 'A reference commerce-search UI over the CartIQ market API: verified prices, offers, price history and honest facet coverage.',
+  noindex = false,
+} = Astro.props;
+const config = getConfig();
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      // Apply the saved or system theme before first paint to avoid a flash.
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.classList.toggle('dark', dark);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-gray-900">Skip to content</a>
+    {config.mock && <MockBanner reason={config.mockReason} />}
+    <Header market={config.market} />
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+    <Footer market={config.market} mock={config.mock} />
+  </body>
+</html>

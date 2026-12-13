@@ -1,0 +1,65 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import SearchBox from '@/components/SearchBox.astro';
+import { getConfig } from '@/lib/server';
+import { CATEGORIES } from '@/lib/mock/catalog';
+
+const config = getConfig();
+const examples = ['wireless noise cancelling headphones', 'espresso machine with grinder', 'running shoes', 'hepa air purifier'];
+const features = [
+  { title: 'Verified prices only', body: 'Prices are joined from the market’s published baseline in minor units. An item with no verified price is excluded from a price filter, never guessed.' },
+  { title: 'Honest facets', body: 'Every search reports facet coverage — what fraction of results actually carry a facet — and echoes back any filter it could not apply.' },
+  { title: 'Offers & history', body: 'See delivered cost, stock and verification age per offer, plus a daily price history that marks unknown days as unknown.' },
+  { title: 'Built for agents too', body: 'The same tools are available over MCP, so your assistant sees exactly what this page sees.' },
+];
+---
+
+<BaseLayout>
+  <section class="bg-gradient-to-br from-primary-600 to-primary-900 text-white">
+    <div class="mx-auto max-w-4xl px-4 py-20 text-center sm:px-6 lg:px-8">
+      <h1 class="text-4xl font-bold tracking-tight text-balance sm:text-5xl">Commerce search you can check</h1>
+      <p class="mx-auto mt-5 max-w-2xl text-lg text-balance text-primary-100">
+        Search a resolved product catalog, compare offers and price history, and line products up facet by facet — every number with its provenance.
+      </p>
+      <div class="mx-auto mt-10 max-w-2xl rounded-2xl bg-white/10 p-2 backdrop-blur [&_.input-field]:border-white/30">
+        <SearchBox large autofocus />
+      </div>
+      <ul class="mt-6 flex flex-wrap justify-center gap-2 text-sm" aria-label="Example searches">
+        {examples.map((q) => (
+          <li><a href={`/search?q=${encodeURIComponent(q)}`} class="rounded-full bg-white/10 px-3 py-1 hover:bg-white/20">{q}</a></li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  {config.mock && (
+    <section class="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8" aria-labelledby="browse-heading">
+      <h2 id="browse-heading" class="text-xl font-semibold">Browse the fixture catalog</h2>
+      <div class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+        {CATEGORIES.map((c) => (
+          <a href={`/category/${c.slug}`} class="card flex items-center gap-3 p-3 hover:shadow-md">
+            <img src={c.image} alt="" width="48" height="48" class="rounded-lg" />
+            <span class="font-medium">{c.name}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8" aria-labelledby="why-heading">
+    <h2 id="why-heading" class="text-center text-3xl font-bold">What this UI shows off</h2>
+    <div class="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {features.map((f) => (
+        <div class="card p-6">
+          <h3 class="font-semibold">{f.title}</h3>
+          <p class="muted mt-2 text-sm">{f.body}</p>
+        </div>
+      ))}
+    </div>
+    <div class="mt-12 rounded-2xl bg-primary-50 p-8 text-center dark:bg-primary-950/50">
+      <h2 class="text-2xl font-bold">Give your AI assistant the same catalog</h2>
+      <p class="muted mt-2">Connect Claude, Cursor or any MCP client to the CartIQ market API.</p>
+      <a href="/connect" class="btn-primary mt-6">Connect an agent</a>
+    </div>
+  </section>
+</BaseLayout>

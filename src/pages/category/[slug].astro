@@ -1,0 +1,39 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ApiError from '@/components/ApiError.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import { getClient } from '@/lib/server';
+import { settle } from '@/lib/client';
+import { humanize, withParam } from '@/lib/facets';
+
+const slug = Astro.params.slug ?? '';
+const inStock = Astro.url.searchParams.get('in_stock') === '1';
+const client = getClient(Astro.url);
+const r = await settle(client.browse(`category:${slug}`, { in_stock: inStock, limit: 48 }));
+if (!r.ok) Astro.response.status = r.error.info.status;
+const name = humanize(slug);
+---
+
+<BaseLayout title={`${name} — CartIQ`} description={`Browse ${name.toLowerCase()} with verified prices.`}>
+  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <nav aria-label="Breadcrumb" class="mb-4 text-sm text-gray-500"><a href="/" class="hover:text-primary-600">Home</a> / <span aria-current="page">{name}</span></nav>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold">{name}</h1>
+        {r.ok && <p class="muted text-sm">{r.data.hits.length} shown of {r.data.total} · ordered by catalog legitimacy, never by placement</p>}
+      </div>
+      <a href={withParam(Astro.url, 'in_stock', inStock ? null : '1')} class="btn-secondary text-sm" aria-pressed={inStock}>
+        {inStock ? 'Showing in stock only' : 'In stock only'}
+      </a>
+    </div>
+    {!r.ok && <div class="mt-6"><ApiError error={r.error} /></div>}
+    {r.ok && (
+      <>
+        <form id="compare-form" action="/compare" method="get" class="mt-4 flex justify-end"><button type="submit" class="btn-secondary text-sm">Compare selected</button></form>
+        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {r.data.hits.map((hit) => <ProductCard hit={hit} currency={r.data.price_currency} />)}
+        </div>
+      </>
+    )}
+  </div>
+</BaseLayout>

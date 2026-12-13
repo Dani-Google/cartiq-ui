@@ -1,0 +1,60 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import MCPConnectPanel from '@/components/MCPConnectPanel.astro';
+import ApiError from '@/components/ApiError.astro';
+import { getClient, getConfig } from '@/lib/server';
+import { settle } from '@/lib/client';
+import { DEFAULT_API_URL, mcpUrl } from '@/lib/config';
+
+const config = getConfig();
+// Show the public endpoint even when the UI itself is pointed elsewhere.
+const hostedUrl = mcpUrl(config.mock ? DEFAULT_API_URL : config.apiUrl, config.market);
+const describeR = await settle(getClient(Astro.url, config).describe());
+---
+
+<BaseLayout title="Connect an agent — CartIQ" description="Connect Claude, Cursor or any MCP client to the CartIQ market API.">
+  <div class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+    <h1 class="text-3xl font-bold">Connect an agent over MCP</h1>
+    <p class="muted mt-2 max-w-3xl">
+      Everything this site does is a call to a CartIQ market tool. Your assistant can call the same tools through the
+      Model Context Protocol and get the same typed answers — including typed refusals, so it can tell “not found” from
+      “not ready” from “rate limited”.
+    </p>
+
+    <div class="mt-8"><MCPConnectPanel market={config.market} hostedUrl={hostedUrl} /></div>
+
+    <section class="mt-10" aria-labelledby="tools-heading">
+      <h2 id="tools-heading" class="text-xl font-semibold">Tools in market <code class="font-mono">{config.market}</code></h2>
+      {!describeR.ok && <div class="mt-4"><ApiError error={describeR.error} compact /></div>}
+      {describeR.ok && (
+        <>
+          <ul class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {describeR.data.tools.map((t) => (
+              <li class="card p-4">
+                <p class="flex items-center justify-between gap-2">
+                  <code class="font-mono font-semibold">{t.name}</code>
+                  <span class="chip">{t.capability}</span>
+                </p>
+                <p class="muted mt-1 text-sm">{t.description}</p>
+                {t.params.length > 0 && (
+                  <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    {t.params.map((p) => `${p.name}${p.required ? '' : '?'}`).join(', ')}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          {describeR.data.unavailable.length > 0 && (
+            <p class="mt-3 text-sm text-amber-700 dark:text-amber-300">Not yet served in this market: {describeR.data.unavailable.join(', ')}</p>
+          )}
+          <p class="mt-3 text-sm">
+            Hard facets (enforced as filters): <span class="font-mono text-xs">{describeR.data.hard_facets.join(', ') || 'none'}</span>
+          </p>
+          <p class="mt-1 text-sm">
+            Soft facets (preferences, never filters): <span class="font-mono text-xs">{describeR.data.soft_facets.join(', ') || 'none'}</span>
+          </p>
+        </>
+      )}
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,126 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ApiError from '@/components/ApiError.astro';
+import Price from '@/components/Price.astro';
+import { getClient, getConfig } from '@/lib/server';
+import { settle } from '@/lib/client';
+import { formatPercent } from '@/lib/money';
+import { humanize } from '@/lib/facets';
+import { SKUS } from '@/lib/mock/catalog';
+
+const url = Astro.url;
+const config = getConfig();
+const client = getClient(url, config);
+// Accept both `?ids=a,b` and `?ids=a&ids=b`.
+const ids = [...new Set(url.searchParams.getAll('ids').flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean))].slice(0, 50);
+
+const compareR = ids.length >= 2 ? await settle(client.compare(ids)) : null;
+if (compareR && !compareR.ok) Astro.response.status = compareR.error.info.status;
+const cmp = compareR?.ok ? compareR.data : null;
+// One cheap read per subject to put verified prices on the table.
+const offers = cmp ? await Promise.all(cmp.comparison.subjects.map((s) => settle(client.offers(s.sku_id)))) : [];
+const differences = new Set(cmp?.comparison.differences ?? []);
+const coverage = new Map(cmp?.comparison.facet_coverage ?? []);
+const samples = config.mock
+  ? [
+      { label: 'Two noise-cancelling headphones', ids: [SKUS[0]!.sku_id, SKUS[2]!.sku_id] },
+      { label: 'Three coffee machines', ids: [SKUS[6]!.sku_id, SKUS[7]!.sku_id, SKUS[8]!.sku_id] },
+      { label: 'Air purifiers', ids: [SKUS[13]!.sku_id, SKUS[14]!.sku_id, SKUS[15]!.sku_id] },
+    ]
+  : [];
+---
+
+<BaseLayout title="Compare — CartIQ" noindex>
+  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <h1 class="text-2xl font-bold">Compare products</h1>
+    <p class="muted mt-1 max-w-3xl text-sm">
+      Products are aligned on the market’s controlled facet vocabulary. A facet only some products declare is shown as
+      <em>incomplete</em> rather than as a difference, because one answer beside silence is not a disagreement.
+    </p>
+
+    {ids.length < 2 && (
+      <div class="card mt-6 max-w-2xl p-6">
+        <p class="font-medium">Pick at least two products.</p>
+        <p class="muted mt-1 text-sm">Tick “Compare” on search results, or paste SKU ids separated by commas.</p>
+        <form action="/compare" method="get" class="mt-4 flex gap-2">
+          <label for="ids" class="sr-only">SKU ids</label>
+          <input id="ids" name="ids" value={ids.join(',')} class="input-field font-mono text-sm" placeholder="sku_id, sku_id" />
+          <button class="btn-primary text-sm" type="submit">Compare</button>
+        </form>
+        {samples.length > 0 && (
+          <ul class="mt-4 space-y-1 text-sm">
+            {samples.map((s) => <li><a class="link" href={`/compare?ids=${s.ids.join(',')}`}>{s.label}</a></li>)}
+          </ul>
+        )}
+      </div>
+    )}
+
+    {compareR && !compareR.ok && <div class="mt-6"><ApiError error={compareR.error} /></div>}
+
+    {cmp && (
+      <>
+        {cmp.not_in_this_epoch.length > 0 && (
+          <div role="alert" class="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-100">
+            Not in the catalog currently served, so left out: <span class="font-mono">{cmp.not_in_this_epoch.join(', ')}</span>
+          </div>
+        )}
+
+        <dl class="mt-6 grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+          <div class="card p-4"><dt class="font-medium">Differ on</dt><dd class="muted mt-1">{cmp.comparison.differences.map(humanize).join(', ') || 'nothing declared by all'}</dd></div>
+          <div class="card p-4"><dt class="font-medium">Incomplete</dt><dd class="muted mt-1">{cmp.comparison.incomplete.map(humanize).join(', ') || 'none'}</dd></div>
+          <div class="card p-4"><dt class="font-medium">Nobody declares</dt><dd class="muted mt-1">{cmp.comparison.undeclared.map(humanize).join(', ') || 'none'}</dd></div>
+        </dl>
+
+        <div class="card mt-6 overflow-x-auto">
+          <table class="w-full min-w-[40rem] text-left text-sm">
+            <caption class="sr-only">Facet comparison</caption>
+            <thead>
+              <tr class="border-b border-gray-200 dark:border-gray-800">
+                <th scope="col" class="w-48 px-4 py-3 text-xs tracking-wide text-gray-500 uppercase">Facet</th>
+                {cmp.comparison.subjects.map((s) => (
+                  <th scope="col" class="px-4 py-3 align-top font-medium">
+                    <a href={`/product/${encodeURIComponent(s.sku_id)}`} class="flex items-start gap-2 hover:text-primary-700 dark:hover:text-primary-300">
+                      {s.image && <img src={s.image} alt="" width="40" height="40" referrerpolicy="no-referrer" class="h-10 w-10 shrink-0 rounded" />}
+                      <span>{s.brand && <span class="block text-xs text-gray-500 uppercase">{s.brand}</span>}{s.title}</span>
+                    </a>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+              <tr>
+                <th scope="row" class="px-4 py-3 font-medium">Price</th>
+                {offers.map((o) => (
+                  <td class="px-4 py-3">
+                    {o.ok ? <Price minor={o.data.cheapest} currency={o.data.price_currency} class="font-semibold" /> : <span class="text-xs text-gray-500" title={o.error.message}>{o.error.info.title}</span>}
+                  </td>
+                ))}
+              </tr>
+              {cmp.comparison.rows.map((row) => (
+                <tr class:list={[differences.has(row.facet) && 'bg-primary-50/70 dark:bg-primary-950/40']}>
+                  <th scope="row" class="px-4 py-3 align-top font-medium">
+                    {humanize(row.facet)}
+                    <span class="mt-0.5 block text-xs font-normal text-gray-500 dark:text-gray-400">
+                      {row.role === 'Hard' ? 'hard' : 'soft'} · {row.kind.toLowerCase()}
+                      {coverage.has(row.facet) && ` · ${formatPercent(coverage.get(row.facet) ?? 0)}`}
+                    </span>
+                    {differences.has(row.facet) && <span class="chip mt-1 bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-100">differs</span>}
+                  </th>
+                  {row.cells.map((cell) => (
+                    <td class="px-4 py-3 align-top">
+                      {cell.values.length > 0 ? cell.values.join(', ') : <span class="text-gray-400" title="Not declared">—</span>}
+                      {cell.unaligned.length > 0 && <span class="block text-xs text-amber-700 dark:text-amber-300">unaligned: {cell.unaligned.join(', ')}</span>}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {cmp.comparison.unaligned_keys.length > 0 && (
+          <p class="mt-2 text-xs text-gray-500">Keys outside the vocabulary: {cmp.comparison.unaligned_keys.join(', ')}</p>
+        )}
+      </>
+    )}
+  </div>
+</BaseLayout>

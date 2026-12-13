@@ -1,0 +1,232 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ApiError from '@/components/ApiError.astro';
+import Price from '@/components/Price.astro';
+import StockBadge from '@/components/StockBadge.astro';
+import Sparkline from '@/components/Sparkline.astro';
+import { getClient } from '@/lib/server';
+import { settle } from '@/lib/client';
+import { formatAge, formatMoney, formatPercent, minorToMajor } from '@/lib/money';
+import { humanize, parseFacet } from '@/lib/facets';
+
+const id = Astro.params.id ?? '';
+const client = getClient(Astro.url);
+const days = 30;
+
+const [productR, offersR, historyR, altsR] = await Promise.all([
+  settle(client.product(id)),
+  settle(client.offers(id)),
+  settle(client.priceHistory(id, days)),
+  settle(client.alternatives(id, 8)),
+]);
+if (!productR.ok) Astro.response.status = productR.error.info.status;
+const product = productR.ok ? productR.data : null;
+const offers = offersR.ok ? offersR.data : null;
+const history = historyR.ok ? historyR.data : null;
+const alts = altsR.ok ? altsR.data : null;
+
+const facetGroups = new Map<string, string[]>();
+for (const raw of product?.facets ?? []) {
+  const f = parseFacet(raw);
+  if (!f) continue;
+  facetGroups.set(f.key, [...(facetGroups.get(f.key) ?? []), f.value]);
+}
+const cheapest = offers?.cheapest ?? null;
+const best = offers?.offers.find((o) => o.price_minor === cheapest) ?? null;
+
+const jsonLd = product && {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: product.title,
+  sku: product.sku_id,
+  gtin14: product.gtin ?? undefined,
+  image: product.images[0],
+  brand: product.brand ? { '@type': 'Brand', name: product.brand } : undefined,
+  offers:
+    offers && offers.offers.length > 0
+      ? {
+          '@type': 'AggregateOffer',
+          priceCurrency: offers.price_currency,
+          lowPrice: minorToMajor(Math.min(...offers.offers.map((o) => o.price_minor)), offers.price_currency),
+          highPrice: minorToMajor(Math.max(...offers.offers.map((o) => o.price_minor)), offers.price_currency),
+          offerCount: offers.offers.length,
+        }
+      : undefined,
+};
+---
+
+<BaseLayout title={product ? `${product.title} — CartIQ` : 'Product — CartIQ'} description={product ? `Offers, price history and alternatives for ${product.title}.` : undefined}>
+  <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    {!product && !productR.ok && (
+      <>
+        <ApiError error={productR.error} />
+        <p class="mt-6"><a href="/search" class="link">Back to search</a></p>
+      </>
+    )}
+
+    {product && (
+      <>
+        <nav aria-label="Breadcrumb" class="mb-6 text-sm text-gray-500 dark:text-gray-400">
+          <ol class="flex flex-wrap items-center gap-2">
+            <li><a href="/" class="hover:text-primary-600">Home</a></li>
+            {product.category && (
+              <>
+                <li aria-hidden="true">/</li>
+                <li><a href={`/category/${encodeURIComponent(product.category)}`} class="hover:text-primary-600">{humanize(product.category)}</a></li>
+              </>
+            )}
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" class="line-clamp-1 text-gray-900 dark:text-gray-100">{product.title}</li>
+          </ol>
+        </nav>
+
+        <div class="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div>
+            {product.images[0] ? (
+              <img src={product.images[0]} alt={product.title} referrerpolicy="no-referrer" class="w-full rounded-xl border border-gray-200 dark:border-gray-800" />
+            ) : (
+              <div class="flex aspect-square w-full items-center justify-center rounded-xl bg-gray-100 text-gray-400 dark:bg-gray-800">No image</div>
+            )}
+          </div>
+
+          <div>
+            {product.brand && <p class="text-sm font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">{product.brand}</p>}
+            <h1 class="mt-1 text-2xl font-bold sm:text-3xl">{product.title}</h1>
+
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+              {offers ? (
+                <>
+                  <Price minor={cheapest} currency={offers.price_currency} class="text-3xl font-bold text-primary-700 dark:text-primary-300" />
+                  {best && <StockBadge inStock={best.in_stock} />}
+                  {best && <span class="text-sm text-gray-500 dark:text-gray-400">cheapest of {offers.offers.length} offer{offers.offers.length === 1 ? '' : 's'}, verified {formatAge(best.verified_secs_ago)}</span>}
+                </>
+              ) : null}
+            </div>
+
+            {product.url && (
+              <a href={product.url} rel="noopener nofollow" target="_blank" class="btn-primary mt-5">
+                View at {product.merchant ?? 'merchant'} <span aria-hidden="true">→</span><span class="sr-only">(opens in a new tab)</span>
+              </a>
+            )}
+
+            <dl class="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+              {[...facetGroups.entries()].map(([key, values]) => (
+                <>
+                  <dt class="text-gray-500 dark:text-gray-400">{humanize(key)}</dt>
+                  <dd>{values.join(', ')}</dd>
+                </>
+              ))}
+              {product.gtin && (
+                <>
+                  <dt class="text-gray-500 dark:text-gray-400">GTIN</dt>
+                  <dd class="font-mono">{product.gtin}</dd>
+                </>
+              )}
+              <dt class="text-gray-500 dark:text-gray-400">SKU id</dt>
+              <dd class="font-mono break-all">{product.sku_id}</dd>
+            </dl>
+
+            <a href={`/compare?ids=${encodeURIComponent(product.sku_id)}`} class="link mt-4 inline-block text-sm">Compare with…</a>
+          </div>
+        </div>
+
+        <section class="mt-12" aria-labelledby="offers-heading">
+          <h2 id="offers-heading" class="text-xl font-semibold">Offers</h2>
+          {!offersR.ok && <div class="mt-4"><ApiError error={offersR.error} compact /></div>}
+          {offers && (
+            <>
+              <div class="card mt-4 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <caption class="sr-only">Offers for {product.title}, prices in {offers.price_currency}</caption>
+                  <thead class="border-b border-gray-200 text-xs tracking-wide text-gray-500 uppercase dark:border-gray-800 dark:text-gray-400">
+                    <tr>
+                      <th scope="col" class="px-4 py-3">Merchant</th>
+                      <th scope="col" class="px-4 py-3 text-right">Item</th>
+                      <th scope="col" class="px-4 py-3 text-right">Shipping</th>
+                      <th scope="col" class="px-4 py-3 text-right">Delivered</th>
+                      <th scope="col" class="px-4 py-3">Stock</th>
+                      <th scope="col" class="px-4 py-3">Verified</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                    {offers.offers.length === 0 && (
+                      <tr><td colspan="6" class="px-4 py-6 text-center text-gray-500">No offer has a verified price.</td></tr>
+                    )}
+                    {offers.offers.map((o) => (
+                      <tr class:list={[o.price_minor === cheapest && 'bg-emerald-50/60 dark:bg-emerald-950/30']}>
+                        <td class="px-4 py-3">
+                          {o.url ? <a href={o.url} rel="noopener nofollow" target="_blank" class="link">{o.merchant ?? 'merchant page'}</a> : (o.merchant ?? <span class="text-gray-500">not recorded</span>)}
+                          {o.price_minor === cheapest && <span class="chip ml-2 bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100">cheapest</span>}
+                        </td>
+                        <td class="px-4 py-3 text-right tabular-nums">{formatMoney(o.price_minor, offers.price_currency)}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">{o.shipping_minor === 0 ? 'Free' : formatMoney(o.shipping_minor, offers.price_currency)}</td>
+                        <td class="px-4 py-3 text-right font-medium tabular-nums">{formatMoney(o.delivered_minor, offers.price_currency)}</td>
+                        <td class="px-4 py-3"><StockBadge inStock={o.in_stock} /></td>
+                        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">{formatAge(o.verified_secs_ago)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                {offers.note}
+                {offers.unquoted > 0 && ` ${offers.unquoted} offer${offers.unquoted === 1 ? '' : 's'} without a verified price excluded.`}
+                {offers.price_conversion && ` Converted from ${offers.price_conversion.from} at ${offers.price_conversion.rate_to_reference} (FX ${offers.price_conversion.fx_as_of ?? `v${offers.price_conversion.fx_version}`}).`}
+              </p>
+            </>
+          )}
+        </section>
+
+        <section class="mt-12" aria-labelledby="history-heading">
+          <h2 id="history-heading" class="text-xl font-semibold">Price history <span class="text-base font-normal text-gray-500">· last {days} days</span></h2>
+          {!historyR.ok && <div class="mt-4"><ApiError error={historyR.error} compact /></div>}
+          {history && history.offers.length === 0 && <p class="muted mt-4 text-sm">No offer of this product has readings in this window.</p>}
+          {history && history.offers.length > 0 && (
+            <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              {history.offers.map((h, i) => (
+                <div class="card p-4">
+                  <p class="mb-2 text-sm font-medium">Offer {i + 1} <span class="font-mono text-xs text-gray-500">{h.offer}</span></p>
+                  <Sparkline history={h} currency={history.price_currency} from={history.window.from} to={history.window.to} label={`Offer ${i + 1}`} />
+                </div>
+              ))}
+            </div>
+          )}
+          {history && history.offers_not_read > 0 && <p class="mt-2 text-xs text-gray-500">{history.offers_not_read} more offers not read (per-call cap).</p>}
+          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">One close per day. Days before the first reading are left blank, not drawn as zero.</p>
+        </section>
+
+        <section class="mt-12" aria-labelledby="alts-heading">
+          <h2 id="alts-heading" class="text-xl font-semibold">Alternatives</h2>
+          {!altsR.ok && <div class="mt-4"><ApiError error={altsR.error} compact /></div>}
+          {alts && alts.alternatives.length === 0 && (
+            <p class="muted mt-4 text-sm">{alts.reason ?? 'No competing products were found.'}</p>
+          )}
+          {alts && alts.alternatives.length > 0 && (
+            <>
+              <ul class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {alts.alternatives.map((a) => (
+                  <li class="card flex flex-col p-4">
+                    <a href={`/product/${encodeURIComponent(a.sku_id)}`} class="flex gap-3 hover:text-primary-700 dark:hover:text-primary-300">
+                      {a.image && <img src={a.image} alt="" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" class="h-14 w-14 shrink-0 rounded-lg object-cover" />}
+                      <span>
+                        {a.brand && <span class="block text-xs text-gray-500 uppercase">{a.brand}</span>}
+                        <span class="line-clamp-2 text-sm font-medium">{a.title ?? a.sku_id}</span>
+                      </span>
+                    </a>
+                    <div class="mt-auto flex items-center justify-between pt-3 text-sm">
+                      <Price minor={a.price_minor} currency={alts.price_currency} class="font-semibold" />
+                      <a href={`/compare?ids=${encodeURIComponent(product.sku_id)},${encodeURIComponent(a.sku_id)}`} class="link text-xs">Compare</a>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{a.merchant_count} merchant{a.merchant_count === 1 ? '' : 's'} · legitimacy {formatPercent(a.catalog_legitimacy)}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+
+        <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+      </>
+    )}
+  </div>
+</BaseLayout>

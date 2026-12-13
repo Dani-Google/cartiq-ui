@@ -1,0 +1,141 @@
+---
+// Ported from the old app's MCP connect panel. The old version minted tokens
+// for a signed-in user; this one only shows configuration. Keys are created in
+// the CartIQ console, never on this site.
+
+interface Props {
+  market: string;
+  hostedUrl: string;
+}
+const { market, hostedUrl } = Astro.props;
+const KEY = '<YOUR_CARTIQ_API_KEY>';
+
+const stdioJson = JSON.stringify(
+  { mcpServers: { cartiq: { command: 'cartiq-mcp', env: { CARTIQ_API_KEY: KEY, CARTIQ_MARKET: market } } } },
+  null,
+  2,
+);
+const httpJson = JSON.stringify(
+  { mcpServers: { cartiq: { type: 'http', url: hostedUrl, headers: { Authorization: `Bearer ${KEY}` } } } },
+  null,
+  2,
+);
+
+const platforms = [
+  {
+    key: 'claude-desktop',
+    name: 'Claude Desktop',
+    steps: [
+      'Install cartiq-mcp (see github.com/cartiq-ai/mcp) so the command is on your PATH.',
+      'Open Settings → Developer → Edit Config.',
+      'Add the cartiq entry below to claude_desktop_config.json and restart Claude.',
+    ],
+    config: stdioJson,
+  },
+  {
+    key: 'claude-code',
+    name: 'Claude Code',
+    steps: ['Add the hosted server from your terminal:'],
+    config: `claude mcp add --transport http cartiq ${hostedUrl} \\\n  --header "Authorization: Bearer ${KEY}"`,
+  },
+  {
+    key: 'cursor',
+    name: 'Cursor',
+    steps: ['Open Settings → MCP → Add new server, or edit ~/.cursor/mcp.json.', 'Paste the hosted entry below.'],
+    config: httpJson,
+  },
+  {
+    key: 'other',
+    name: 'Any MCP client',
+    steps: [
+      'Local (stdio): run the cartiq-mcp command with CARTIQ_API_KEY and CARTIQ_MARKET in its environment.',
+      'Hosted (Streamable HTTP, JSON responses): POST JSON-RPC to the URL below with a Bearer key. No session and no server stream.',
+    ],
+    config: `curl -s ${hostedUrl} \\\n  -H "Authorization: Bearer ${KEY}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
+  },
+];
+---
+
+<div class="card p-6" data-mcp-panel>
+  <h2 class="text-lg font-semibold">Connect your AI assistant</h2>
+  <p class="muted mt-1 text-sm">Two ways to connect, same tools either way:</p>
+  <dl class="mt-4 grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
+    <div class="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+      <dt class="font-medium">Local: <code class="font-mono">cartiq-mcp</code> (stdio)</dt>
+      <dd class="muted mt-1">An open-source MCP server from <a class="link" href="https://github.com/cartiq-ai/mcp">github.com/cartiq-ai/mcp</a> that runs on your machine and calls the API with your key.</dd>
+    </div>
+    <div class="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+      <dt class="font-medium">Hosted (HTTP)</dt>
+      <dd class="muted mt-1 break-all">Nothing to install: <code class="font-mono text-xs">{hostedUrl}</code></dd>
+    </div>
+  </dl>
+
+  <div role="tablist" aria-label="AI platform" class="mt-6 flex flex-wrap gap-2" hidden data-tablist>
+    {platforms.map((p, i) => (
+      <button
+        type="button"
+        role="tab"
+        id={`tab-${p.key}`}
+        aria-controls={`panel-${p.key}`}
+        aria-selected={i === 0 ? 'true' : 'false'}
+        tabindex={i === 0 ? 0 : -1}
+        class="rounded-lg px-3 py-2 text-sm font-medium transition-colors aria-selected:bg-primary-600 aria-selected:text-white aria-[selected=false]:bg-gray-100 aria-[selected=false]:text-gray-700 dark:aria-[selected=false]:bg-gray-800 dark:aria-[selected=false]:text-gray-300"
+      >
+        {p.name}
+      </button>
+    ))}
+  </div>
+
+  {platforms.map((p) => (
+    <section role="tabpanel" id={`panel-${p.key}`} aria-labelledby={`tab-${p.key}`} class="mt-4" data-panel>
+      <h3 class="mb-2 text-sm font-semibold" data-panel-title>{p.name}</h3>
+      <ol class="mb-3 list-decimal space-y-1 pl-5 text-sm text-gray-700 dark:text-gray-300">
+        {p.steps.map((s) => <li>{s}</li>)}
+      </ol>
+      <div class="relative">
+        <pre class="overflow-x-auto rounded-lg bg-gray-900 p-4 text-xs text-gray-100"><code>{p.config}</code></pre>
+        <button type="button" class="absolute top-2 right-2 rounded bg-gray-700 px-2 py-1 text-xs text-white hover:bg-gray-600" data-copy={p.config}>Copy</button>
+      </div>
+    </section>
+  ))}
+  <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">Replace {KEY} with a key from your CartIQ account. Keep it out of shared configs and source control.</p>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-mcp-panel]').forEach((root) => {
+    const tablist = root.querySelector<HTMLElement>('[data-tablist]');
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-panel]')];
+    if (tablist) tablist.hidden = false;
+    const select = (i: number) => {
+      tabs.forEach((t, j) => {
+        t.setAttribute('aria-selected', String(i === j));
+        t.tabIndex = i === j ? 0 : -1;
+      });
+      panels.forEach((p, j) => (p.hidden = i !== j));
+    };
+    root.querySelectorAll<HTMLElement>('[data-panel-title]').forEach((h) => h.classList.add('sr-only'));
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(i));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const next = (i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+        select(next);
+        tabs[next]?.focus();
+      });
+    });
+    select(0);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy ?? '');
+        btn.textContent = 'Copied';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
+      setTimeout(() => (btn.textContent = 'Copy'), 2000);
+    });
+  });
+</script>

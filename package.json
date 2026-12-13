@@ -1,0 +1,36 @@
+{
+  "name": "@cartiq/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reference commerce-search UI over the CartIQ market API, built with Astro.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cartiq-ai/ui.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "start": "node ./dist/server/entry.mjs",
+    "check": "astro check",
+    "test": "vitest run",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.2.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
