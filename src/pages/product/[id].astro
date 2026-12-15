@@ -8,6 +8,7 @@ import { getClient } from '@/lib/server';
 import { settle } from '@/lib/client';
 import { formatAge, formatMoney, formatPercent, minorToMajor } from '@/lib/money';
 import { humanize, parseFacet } from '@/lib/facets';
+import { jsonForScript, safeHttpUrl } from '@/lib/safe';
 
 const id = Astro.params.id ?? '';
 const client = getClient(Astro.url);
@@ -103,8 +104,8 @@ const jsonLd = product && {
               ) : null}
             </div>
 
-            {product.url && (
-              <a href={product.url} rel="noopener nofollow" target="_blank" class="btn-primary mt-5">
+            {safeHttpUrl(product.url) && (
+              <a href={safeHttpUrl(product.url)} rel="noopener nofollow" target="_blank" class="btn-primary mt-5">
                 View at {product.merchant ?? 'merchant'} <span aria-hidden="true">→</span><span class="sr-only">(opens in a new tab)</span>
               </a>
             )}
@@ -155,7 +156,7 @@ const jsonLd = product && {
                     {offers.offers.map((o) => (
                       <tr class:list={[o.price_minor === cheapest && 'bg-emerald-50/60 dark:bg-emerald-950/30']}>
                         <td class="px-4 py-3">
-                          {o.url ? <a href={o.url} rel="noopener nofollow" target="_blank" class="link">{o.merchant ?? 'merchant page'}</a> : (o.merchant ?? <span class="text-gray-500">not recorded</span>)}
+                          {safeHttpUrl(o.url) ? <a href={safeHttpUrl(o.url)} rel="noopener nofollow" target="_blank" class="link">{o.merchant ?? 'merchant page'}</a> : (o.merchant ?? <span class="text-gray-500">not recorded</span>)}
                           {o.price_minor === cheapest && <span class="chip ml-2 bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100">cheapest</span>}
                         </td>
                         <td class="px-4 py-3 text-right tabular-nums">{formatMoney(o.price_minor, offers.price_currency)}</td>
@@ -225,7 +226,7 @@ const jsonLd = product && {
           )}
         </section>
 
-        <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+        <script type="application/ld+json" set:html={jsonForScript(jsonLd)} />
       </>
     )}
   </div>
