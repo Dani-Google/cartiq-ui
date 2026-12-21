@@ -1,5 +1,8 @@
 # CartIQ UI
 
+[![CI](https://github.com/cartiq-ai/cartiq-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/cartiq-ai/cartiq-ui/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/cartiq-ai/cartiq-ui)](LICENSE)
+
 A reference commerce-search UI over the [CartIQ](https://www.cartiq.net) market API, built with [Astro](https://astro.build) and Tailwind CSS.
 
 It shows how to build a shopping front end on CartIQ's tools: search with honest facet coverage, product pages with offers and price history, alternatives, side-by-side comparison, and a page that tells AI agents how to connect to the same catalog over MCP. Every API call runs on the server, so your API key never reaches the browser.
@@ -150,6 +153,12 @@ This UI uses `search`, `browse`, `product`, `offers`, `price_history`, `alternat
 ## Contributing
 
 Issues and pull requests are welcome. Please run `npm run check && npm test && npm run build` before opening a PR.
+
+### Releasing
+
+1. Move the `[Unreleased]` entries in [CHANGELOG.md](CHANGELOG.md) into a new `## [X.Y.Z] - YYYY-MM-DD` section.
+2. Tag the release commit `vX.Y.Z` and push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`).
+3. The release workflow publishes a GitHub Release with that changelog section as its notes. It fails if the section is missing.
 
 ## License
 
