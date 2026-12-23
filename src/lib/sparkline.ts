@@ -31,7 +31,10 @@ export function sparkline(series: Point[], width: number, height: number, from: 
   const max = Math.max(...values);
   const span = max - min || 1;
   const tSpan = to - from || 1;
-  const x = (t: number) => pad + ((t - from) / tSpan) * (width - 2 * pad);
+  const x = (t: number) => {
+    const fraction = Math.max(0, Math.min(1, (t - from) / tSpan));
+    return pad + fraction * (width - 2 * pad);
+  };
   const y = (v: number) => (max === min ? height / 2 : pad + (1 - (v - min) / span) * (height - 2 * pad));
   const points = pts.map((p) => ({ x: round(x(p.t)), y: round(y(p.value)), t: p.t, value: p.value }));
   // Step line: a daily close holds until the next reading.
