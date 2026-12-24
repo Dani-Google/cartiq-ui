@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mock mode with bundled fixture data, so the UI runs without an API key.
 - Clear messages for every typed API refusal.
 
+### Fixed
+
+- Selected facets whose value contains `=` are kept intact on the search page (#20).
+
 ### Security
 
 - Merchant links on product pages are rendered only for http(s) URLs, and the JSON-LD block is escaped.
