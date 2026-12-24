@@ -7,7 +7,7 @@ import { getClient, getConfig } from '@/lib/server';
 import { settle } from '@/lib/client';
 import { CartIQError } from '@/lib/errors';
 import { formatMoney, formatPercent, majorToMinor } from '@/lib/money';
-import { groupFacets, humanize, toggleParam, withParam } from '@/lib/facets';
+import { groupFacets, humanize, keepSelected, toggleParam, withParam } from '@/lib/facets';
 import type { Describe, SearchResponse } from '@/lib/types';
 
 const url = Astro.url;
@@ -58,14 +58,9 @@ const data = result?.ok ? result.data : null;
 const currency = data?.price_currency ?? filterCurrency;
 const hard = new Set(describe?.hard_facets ?? []);
 const soft = new Set(describe?.soft_facets ?? []);
-const groups = data ? groupFacets(data.hits.map((h) => h.facets), data.facet_coverage) : [];
-// Keep selected facets visible even when no hit carries them any more.
-for (const raw of selectedFacets) {
-  const [key = '', value = ''] = raw.split('=');
-  const g = groups.find((x) => x.key === key);
-  if (g && !g.values.some((v) => v.value === value)) g.values.push({ value, count: 0 });
-  if (!g && key) groups.push({ key, coverage: null, values: [{ value, count: 0 }] });
-}
+const groups = data
+  ? keepSelected(groupFacets(data.hits.map((h) => h.facets), data.facet_coverage), selectedFacets)
+  : [];
 const sorts = [
   { value: '', label: 'Relevance' },
   { value: 'price_minor', label: 'Price: low to high' },
