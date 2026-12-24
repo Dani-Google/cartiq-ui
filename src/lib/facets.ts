@@ -52,6 +52,22 @@ export function groupFacets(hitFacets: string[][], coverage: [string, number][])
     .sort((a, b) => (b.coverage ?? -1) - (a.coverage ?? -1) || a.key.localeCompare(b.key));
 }
 
+/**
+ * Keep selected facets visible even when no hit carries them any more,
+ * adding them with a count of 0. Values may contain `=`; malformed
+ * selections are skipped.
+ */
+export function keepSelected(groups: FacetGroup[], selected: string[]): FacetGroup[] {
+  for (const raw of selected) {
+    const f = parseFacet(raw);
+    if (!f) continue;
+    const g = groups.find((x) => x.key === f.key);
+    if (g && !g.values.some((v) => v.value === f.value)) g.values.push({ value: f.value, count: 0 });
+    if (!g) groups.push({ key: f.key, coverage: null, values: [{ value: f.value, count: 0 }] });
+  }
+  return groups;
+}
+
 /** Return a copy of `url` with `key` set (or removed, for null/empty). */
 export function withParam(url: URL, key: string, value: string | null): string {
   const next = new URL(url);
