@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupFacets, humanize, parseFacet, toggleParam, withParam } from '../src/lib/facets';
+import { groupFacets, humanize, keepSelected, parseFacet, toggleParam, withParam } from '../src/lib/facets';
 
 describe('parseFacet', () => {
   it('rejects malformed facets and preserves equals signs in values', () => {
@@ -55,6 +55,39 @@ describe('groupFacets', () => {
           { value: 'S', count: 1 },
         ],
       },
+    ]);
+  });
+});
+
+describe('keepSelected', () => {
+  it('keeps a selected value containing equals signs intact', () => {
+    const groups = keepSelected([{ key: 'fit', coverage: null, values: [{ value: 'w=30', count: 2 }] }], ['fit=w=32']);
+
+    expect(groups).toEqual([
+      {
+        key: 'fit',
+        coverage: null,
+        values: [
+          { value: 'w=30', count: 2 },
+          { value: 'w=32', count: 0 },
+        ],
+      },
+    ]);
+  });
+
+  it('does not duplicate a selected value that is already present', () => {
+    const groups = keepSelected([{ key: 'fit', coverage: null, values: [{ value: 'w=32', count: 3 }] }], ['fit=w=32']);
+
+    expect(groups).toEqual([{ key: 'fit', coverage: null, values: [{ value: 'w=32', count: 3 }] }]);
+  });
+
+  it('ignores malformed selections', () => {
+    expect(keepSelected([], ['=x', 'brand', 'brand='])).toEqual([]);
+  });
+
+  it('creates a group for a selected facet with no existing group', () => {
+    expect(keepSelected([], ['fit=w=32'])).toEqual([
+      { key: 'fit', coverage: null, values: [{ value: 'w=32', count: 0 }] },
     ]);
   });
 });
